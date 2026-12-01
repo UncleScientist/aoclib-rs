@@ -39,7 +39,10 @@ impl Runner for Aoc2026_01 {
     }
 
     fn part2(&mut self) -> Vec<String> {
-        aoclib::output("unsolved")
+        let mut tuples = self.data.iter().collect::<Vec<_>>();
+        tuples.sort_by_key(|item| item.1);
+        let best = tuples.iter().take(3).map(|item| item.0).product::<usize>();
+        aoclib::output(best)
     }
 }
 
@@ -48,9 +51,7 @@ mod test {
     use super::*;
     use aoclib::LineParser;
 
-    #[test]
-    fn test_part_1() {
-        let data = r#"57
+    const DATA: &str = r#"57
 57
 55
 57
@@ -71,8 +72,11 @@ mod test {
 43
 43
 76"#;
+
+    #[test]
+    fn test_part_1() {
         let mut aoc = Aoc2026_01::new();
-        let lines = data
+        let lines = DATA
             .lines()
             .map(|line| line.to_string())
             .collect::<Vec<_>>();
@@ -82,5 +86,20 @@ mod test {
         }
         let result = &aoc.part1()[0];
         assert_eq!("186276", result.as_str());
+    }
+
+    #[test]
+    fn test_part_2() {
+        let mut aoc = Aoc2026_01::new();
+        let lines = DATA
+            .lines()
+            .map(|line| line.to_string())
+            .collect::<Vec<_>>();
+        let parsed: Vec<usize> = lines.parse_lines();
+        for p in parsed {
+            *aoc.data.entry(p).or_insert(0) += 1;
+        }
+        let result = &aoc.part2()[0];
+        assert_eq!("193050", result.as_str());
     }
 }
