@@ -148,16 +148,16 @@ where
             return Some((pos, time));
         }
 
-        if let Some(&best_time) = dist.get(&pos) {
-            if time > best_time {
-                continue;
-            }
+        if let Some(&best_time) = dist.get(&pos)
+            && time > best_time
+        {
+            continue;
         }
 
         for (new_pos, cost) in neighbors(&pos) {
             let new_time = time + cost;
 
-            if dist.get(&new_pos).map_or(true, |&t| new_time < t) {
+            if dist.get(&new_pos).is_none_or(|&t| new_time < t) {
                 dist.insert(new_pos.clone(), new_time);
                 let new_h = new_time + heuristic(&new_pos);
                 heap.push(Reverse((new_h, new_time, new_pos)));
