@@ -1,6 +1,4 @@
-use std::collections::HashMap;
-
-use aoclib::Runner;
+use aoclib::{Counter, Runner};
 
 #[derive(Default)]
 pub struct Aoc2026_02 {
@@ -58,21 +56,18 @@ impl Program {
     }
 
     fn get_longest(&self) -> usize {
-        let mut map = HashMap::<usize, usize>::new();
-        for pos in &self.instructions {
-            *map.entry(*pos).or_default() += 1;
-        }
+        let counter = Counter::from_iter(&self.instructions);
 
         let mut prev = 0;
         let mut total_dist = 0;
         for color in [0, 5, 4, 3, 2, 1] {
-            if let Some(count) = map.get(&color) {
+            if let Some(count) = counter.get(&color) {
                 if prev == color {
                     total_dist += 6;
                 } else {
                     total_dist += ((6 + color) - prev) % 6;
                 }
-                if *count > 1 {
+                if count > 1 {
                     total_dist += (count - 1) * 6;
                 }
                 prev = color;
