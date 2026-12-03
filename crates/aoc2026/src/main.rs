@@ -2,7 +2,7 @@ use aoclib::{Runner, Selector};
 
 mod aoc2026_01;
 mod aoc2026_02;
-// mod aoc2026_03;
+mod aoc2026_03;
 // mod aoc2026_04;
 // mod aoc2026_05;
 // mod aoc2026_06;
@@ -15,7 +15,7 @@ mod aoc2026_02;
 
 use aoc2026_01::*;
 use aoc2026_02::*;
-// use aoc2026_03::*;
+use aoc2026_03::*;
 // use aoc2026_04::*;
 // use aoc2026_05::*;
 // use aoc2026_06::*;
@@ -40,7 +40,7 @@ fn main() {
 fn run_2026(which: Selector) {
     let mut day01 = Aoc2026_01::new();
     let mut day02 = Aoc2026_02::new();
-    // let mut day03 = Aoc2026_03::new();
+    let mut day03 = Aoc2026_03::new();
     // let mut day04 = Aoc2026_04::new();
     // let mut day05 = Aoc2026_05::new();
     // let mut day06 = Aoc2026_06::new();
@@ -52,9 +52,10 @@ fn run_2026(which: Selector) {
     // let mut day12 = Aoc2026_12::new();
 
     let mut days: Vec<&mut dyn Runner> = vec![
-        &mut day01,
-        &mut day02, // &mut day03, &mut day04, &mut day05, &mut day06, &mut day07,
-                   // &mut day08, &mut day09, &mut day10, &mut day11, &mut day12,
+        &mut day01, &mut day02,
+        &mut day03,
+        // &mut day04, &mut day05, &mut day06, &mut day07,
+        // &mut day08, &mut day09, &mut day10, &mut day11, &mut day12,
     ];
 
     match which {
