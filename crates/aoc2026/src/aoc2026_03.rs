@@ -81,28 +81,20 @@ impl Forest {
         }
     }
 
+    fn all_trees(&self, pattern: &[(usize, usize)]) -> bool {
+        pattern.iter().all(|pat| self.trees.contains(pat))
+    }
+
     fn count_squares(&self) -> usize {
-        let mut count = 0;
-
-        for pattern in self.iter_squares() {
-            if pattern.iter().all(|x| self.trees.contains(x)) {
-                count += 1;
-            }
-        }
-
-        count
+        self.iter_squares()
+            .filter(|pat| self.all_trees(pat))
+            .count()
     }
 
     fn count_rotating_squares(&self) -> usize {
-        let mut count = 0;
-
-        for pattern in self.iter_rotating_squares() {
-            if pattern.iter().all(|x| self.trees.contains(x)) {
-                count += 1;
-            }
-        }
-
-        count
+        self.iter_rotating_squares()
+            .filter(|pat| self.all_trees(pat))
+            .count()
     }
 }
 
