@@ -4,7 +4,7 @@ use aoclib::Runner;
 
 #[derive(Default)]
 pub struct Aoc2026_04 {
-    data: Vec<Barcode>,
+    data: Vec<String>,
 }
 
 impl Aoc2026_04 {
@@ -19,18 +19,20 @@ impl Runner for Aoc2026_04 {
     }
 
     fn parse(&mut self) {
-        self.data = aoclib::read_lines("input/2026-04.txt")
-            .iter()
-            .map(Barcode::new)
-            .collect();
+        self.data = aoclib::read_lines("input/2026-04.txt");
     }
 
     fn part1(&mut self) -> Vec<String> {
-        aoclib::output(self.data.iter().map(|bc| bc.min_seq()).sum::<usize>())
+        aoclib::output(
+            self.data
+                .iter()
+                .map(|line| Barcode::new(line).min_seq())
+                .sum::<usize>(),
+        )
     }
 
     fn part2(&mut self) -> Vec<String> {
-        aoclib::output("unsolved")
+        aoclib::output(Barcode::new(self.data.join("")).min_seq())
     }
 }
 
@@ -109,5 +111,12 @@ mod test {
 
             assert_eq!(count, bc.min_seq());
         }
+    }
+
+    #[test]
+    fn test_part2() {
+        let long_bc =
+            Barcode::new("rro???g?g?????r???????g???yy?v?o???vb?g???y??v?or????r?o????????r??v?r");
+        assert_eq!(16, long_bc.min_seq());
     }
 }
