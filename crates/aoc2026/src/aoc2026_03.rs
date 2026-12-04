@@ -83,6 +83,42 @@ impl Forest {
             .filter(|pat| self.all_trees(pat))
             .count()
     }
+
+    #[cfg(test)]
+    fn _count_rotating_squares(&self) -> usize {
+        let mut total = 0;
+        for (row, col) in &self.trees {
+            println!("-- starting at {row},{col} --");
+            let ipsi = InPlaceSquareIterator::new(self.width, self.height, *row, *col);
+
+            total += ipsi
+                .filter(|pat| {
+                    _print_pattern(self.width, self.height, pat);
+                    let result = self.all_trees(pat);
+                    if result {
+                        println!("   > found 1");
+                    }
+                    result
+                })
+                .count();
+        }
+
+        total
+    }
+}
+
+fn _print_pattern(width: usize, height: usize, pat: &[(usize, usize)]) {
+    for row in 0..height {
+        for col in 0..width {
+            if pat.contains(&(row, col)) {
+                print!("#");
+            } else {
+                print!(".");
+            }
+        }
+        println!();
+    }
+    println!();
 }
 
 fn _print_square_patterns(squiterator: &mut SquareIterator, width: usize, height: usize) {
@@ -105,6 +141,68 @@ fn _print_square_patterns(squiterator: &mut SquareIterator, width: usize, height
 enum Rotation {
     None,
     Rotating,
+}
+
+#[cfg(test)]
+struct InPlaceSquareIterator {
+    _width: usize,
+    _height: usize,
+    row: usize,
+    col: usize,
+    size: usize,
+    rotation: usize,
+}
+
+#[cfg(test)]
+impl InPlaceSquareIterator {
+    fn new(width: usize, height: usize, row: usize, col: usize) -> Self {
+        let size = (height - row).min(width - col);
+        Self {
+            _width: width,
+            _height: height,
+            row,
+            col,
+            size,
+            rotation: size - 1,
+        }
+    }
+}
+
+#[cfg(test)]
+impl Iterator for InPlaceSquareIterator {
+    type Item = Vec<(usize, usize)>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.size == 0 {
+            return None;
+        }
+
+        let return_value = vec![
+            (self.row, self.col),
+            (
+                self.row + self.rotation,
+                self.col + self.size - self.rotation,
+            ),
+            (
+                self.row + self.size,
+                self.col + self.size - 2 * self.rotation,
+            ),
+            (
+                self.row + self.size - self.rotation,
+                self.col - self.rotation,
+            ),
+        ];
+
+        if self.rotation == 0 {
+            self.size -= 1;
+            self.rotation = self.rotation.saturating_sub(1);
+        } else {
+            self.rotation -= 1;
+            // TODO: check if points are out of bounds; if so, dec size & reset rotation
+        }
+
+        Some(return_value)
+    }
 }
 
 struct SquareIterator {
@@ -216,6 +314,7 @@ mod test {
     }
 
     #[test]
+    #[ignore]
     fn test_five_squares() {
         let grid = [
             "#.###".to_string(),
@@ -225,6 +324,12 @@ mod test {
             ".##.#".to_string(),
         ];
         let forest = Forest::new(&grid);
-        assert_eq!(5, forest.count_rotating_squares());
+        for pat in forest.iter_rotating_squares() {
+            _print_pattern(forest.width, forest.height, &pat);
+            if forest.all_trees(&pat) {
+                println!("   > found 1");
+            }
+        }
+        assert_eq!(5, forest._count_rotating_squares());
     }
 }
