@@ -61,24 +61,11 @@ impl Forest {
     }
 
     fn iter_squares(&self) -> SquareIterator {
-        SquareIterator {
-            width: self.width,
-            height: self.height,
-            row: 0,
-            col: 0,
-            size: 1,
-        }
+        SquareIterator::new(self.width, self.height, Rotation::None)
     }
 
-    fn iter_rotating_squares(&self) -> RotatingSquareIterator {
-        RotatingSquareIterator {
-            width: self.width,
-            height: self.height,
-            row: 0,
-            col: 0,
-            size: 1,
-            rotation: 0,
-        }
+    fn iter_rotating_squares(&self) -> SquareIterator {
+        SquareIterator::new(self.width, self.height, Rotation::Rotating)
     }
 
     fn all_trees(&self, pattern: &[(usize, usize)]) -> bool {
@@ -98,7 +85,7 @@ impl Forest {
     }
 }
 
-fn _print_square_patterns(squiterator: &mut RotatingSquareIterator, width: usize, height: usize) {
+fn _print_square_patterns(squiterator: &mut SquareIterator, width: usize, height: usize) {
     for pattern in squiterator {
         println!("{pattern:?}");
         for row in 0..height {
@@ -115,55 +102,40 @@ fn _print_square_patterns(squiterator: &mut RotatingSquareIterator, width: usize
     }
 }
 
+enum Rotation {
+    None,
+    Rotating,
+}
+
 struct SquareIterator {
     width: usize,
     height: usize,
     row: usize,
     col: usize,
     size: usize,
+    rotation: usize,
+    rotating: Rotation,
 }
 
-impl Iterator for SquareIterator {
-    type Item = Vec<(usize, usize)>;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        if self.row + self.size >= self.height || self.col + self.size >= self.width {
-            return None;
+impl SquareIterator {
+    fn new(width: usize, height: usize, rotating: Rotation) -> Self {
+        Self {
+            width,
+            height,
+            row: 0,
+            col: 0,
+            size: 1,
+            rotation: 0,
+            rotating,
         }
+    }
 
-        let return_value = vec![
-            (self.row, self.col),
-            (self.row, self.col + self.size),
-            (self.row + self.size, self.col + self.size),
-            (self.row + self.size, self.col),
-        ];
-
-        self.col += 1;
-        if self.col + self.size >= self.width {
-            self.col = 0;
-            self.row += 1;
-
-            if self.row + self.size >= self.height {
-                self.row = 0;
-                self.size += 1;
-            }
-        }
-
-        Some(return_value)
+    fn rotating(&self) -> bool {
+        matches!(self.rotating, Rotation::Rotating)
     }
 }
 
-#[derive(Debug)]
-struct RotatingSquareIterator {
-    width: usize,
-    height: usize,
-    row: usize,
-    col: usize,
-    size: usize,
-    rotation: usize,
-}
-
-impl Iterator for RotatingSquareIterator {
+impl Iterator for SquareIterator {
     type Item = Vec<(usize, usize)>;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -178,8 +150,11 @@ impl Iterator for RotatingSquareIterator {
             (self.row + self.size - self.rotation, self.col),
         ];
 
-        self.rotation += 1;
-        if self.rotation == self.size {
+        if self.rotating() {
+            self.rotation += 1;
+        }
+
+        if !self.rotating() || self.rotation == self.size {
             self.rotation = 0;
             self.col += 1;
             if self.col + self.size >= self.width {
@@ -238,5 +213,18 @@ mod test {
         let forest = Forest::new(&grid);
 
         assert_eq!(196, forest.count_rotating_squares());
+    }
+
+    #[test]
+    fn test_five_squares() {
+        let grid = [
+            "#.###".to_string(),
+            ".##.#".to_string(),
+            "##.##".to_string(),
+            ".#.#.".to_string(),
+            ".##.#".to_string(),
+        ];
+        let forest = Forest::new(&grid);
+        assert_eq!(5, forest.count_rotating_squares());
     }
 }
