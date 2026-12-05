@@ -111,14 +111,18 @@ impl Button {
                             stack.push(digit);
                         }
                     }
-                    let mut result = 0;
-                    while let Some(digit) = stack.pop() {
-                        result = (result * 10) + digit;
-                    }
-                    result
+                    stack.iter().rev().fold(0, |num, digit| num * 10 + digit)
                 }
             }
-            Button::Enoctalate => format!("{val:o}").parse().unwrap(),
+            Button::Enoctalate => {
+                let mut stack = Vec::new();
+                while val > 0 {
+                    let digit = val % 8;
+                    val /= 8;
+                    stack.push(digit);
+                }
+                stack.iter().rev().fold(0, |num, digit| num * 10 + digit)
+            }
             Button::Backspace => val / 10,
         }
     }
