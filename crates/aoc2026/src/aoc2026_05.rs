@@ -28,27 +28,57 @@ impl Runner for Aoc2026_05 {
     }
 
     fn part1(&mut self) -> Vec<String> {
-        aoclib::output(solutions_by_depth(&self.buttons, 3).iter().sum::<usize>())
+        aoclib::output(
+            find_solutions(&self.buttons, SolutionType::Depth)
+                .iter()
+                .sum::<usize>(),
+        )
     }
 
     fn part2(&mut self) -> Vec<String> {
-        aoclib::output("unsolved")
+        aoclib::output(
+            find_solutions(&self.buttons, SolutionType::Digits)
+                .iter()
+                .sum::<usize>(),
+        )
     }
 }
 
-fn solutions_by_depth(buttons: &[Button], max_depth: usize) -> HashSet<usize> {
+fn find_solutions(buttons: &[Button], stype: SolutionType) -> HashSet<usize> {
     let mut result = HashSet::new();
 
     let mut stack = vec![(0, 1)];
 
     while let Some((val, depth)) = stack.pop() {
-        result.insert(val);
-        if depth <= max_depth {
-            stack.extend(buttons.iter().map(|button| (button.push(val), depth + 1)));
+        let inserted = result.insert(val);
+        match stype {
+            SolutionType::Depth => {
+                if depth <= 3 {
+                    stack.extend(buttons.iter().map(|button| (button.push(val), depth + 1)));
+                }
+            }
+            SolutionType::Digits => {
+                if inserted {
+                    stack.extend(buttons.iter().filter_map(|button| {
+                        let result = button.push(val);
+                        if result > 9999 {
+                            None
+                        } else {
+                            Some((result, depth + 1))
+                        }
+                    }));
+                }
+            }
         }
     }
 
     result
+}
+
+#[derive(Debug, Copy, Clone)]
+enum SolutionType {
+    Depth,
+    Digits,
 }
 
 #[derive(Debug, Copy, Clone, PartialEq)]
@@ -170,7 +200,18 @@ mod test {
             .split_whitespace()
             .map(|label| label.parse::<Button>().unwrap())
             .collect::<Vec<_>>();
-        let solutions = solutions_by_depth(&buttons, 3);
+        let solutions = find_solutions(&buttons, SolutionType::Depth);
         assert_eq!(4268, solutions.iter().sum::<usize>());
+    }
+
+    #[test]
+    fn test_part2() {
+        let input = "[9] [*9] [/2] [1->9] [oct] [bksp]";
+        let buttons = input
+            .split_whitespace()
+            .map(|label| label.parse::<Button>().unwrap())
+            .collect::<Vec<_>>();
+        let solutions = find_solutions(&buttons, SolutionType::Digits);
+        assert_eq!(35332647, solutions.iter().sum::<usize>());
     }
 }
