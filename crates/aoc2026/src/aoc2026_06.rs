@@ -30,9 +30,19 @@ impl Runner for Aoc2026_06 {
     }
 
     fn part2(&mut self) -> Vec<String> {
+        self.lighting.messing_around();
         aoclib::output("unsolved")
     }
 }
+
+// know: a and b
+//   calculate c is opposite a, and d is opposite b
+//
+//   ab  ab  ba  ba
+//   cd  dc  cd  dc
+//
+//   cd  dc  cd  dc
+//   ab  ab  ba  ba
 
 #[derive(Debug, Default)]
 struct Lighting {
@@ -78,8 +88,10 @@ impl Lighting {
         result
     }
 
-    fn find_center(&self) -> usize {
-        let corners = self.corners();
+    fn get_adjacent_dists(
+        &self,
+        corners: &[usize],
+    ) -> (HashMap<usize, usize>, HashMap<usize, usize>) {
         let first_corner = corners[0];
 
         let dists1 = self.find_dists(first_corner);
@@ -90,7 +102,50 @@ impl Lighting {
             corners[2]
         };
 
-        let dists2 = self.find_dists(second_corner);
+        (dists1, self.find_dists(second_corner))
+    }
+
+    fn find_center(&self) -> usize {
+        let corners = self.corners();
+        let sidelen = self.side_length() - 1;
+        let (dists1, dists2) = self.get_adjacent_dists(&corners);
+
+        println!("   1: {} {}", dists1[&1], dists2[&1]);
+        println!("   2: {} {}", dists1[&2], dists2[&2]);
+        println!("   3: {} {}", dists1[&3], dists2[&3]);
+        println!("2026: {} {}", dists1[&2026], dists2[&2026]);
+
+        // x + y = 63
+        // 40 - x + y = 31
+        //
+        // y = 63 - x
+        // y = 31 - 40 + x
+        // 63 - x = x - 9
+        // 63 = 2x - 9
+        // 72 = 2x
+        //  x = 36 ==> 36 + y = 63; y = 27
+        //
+        // (0,0)
+        //  a                                            b
+        //
+        //
+        //
+        //
+        //               63                     31
+        //
+        //
+        //
+        //                               1
+        //
+        //
+        //
+        //
+        //
+        //
+        //
+        //
+        //
+        //  c                                             d (40,40)
 
         for index in dists1.keys() {
             if dists1[index] == dists2[index] && dists1[index] == sidelen {
@@ -99,6 +154,87 @@ impl Lighting {
         }
 
         panic!("not found");
+    }
+
+    fn messing_around(&self) {
+        let corners = self.corners();
+        let sidelen = self.side_length() - 1;
+        let (dists1, dists2) = self.get_adjacent_dists(&corners);
+
+        //          a                 b
+        // bottom: x+y             (40-x)+y
+        //      ..
+        //      ab
+        //   left: x+(40-y)             x+y
+        //      a.
+        //      b.
+        //    top: (40-x)+(40-y)      x + (40-y)
+        //      ba
+        //      ..
+        //  right: (40-x)+y,       (40-x)+(40-y)
+        //      .b
+        //      .a
+        //
+        // Then repeat the above with a & b swapped.
+        //
+
+        let d1 = dists1[&1] as isize;
+        let d2 = dists2[&1] as isize;
+
+        // bottom
+        //    x + y = d1; y = d1 - x
+        //    (40 - x) + y = d2; y = d2 + x - 40
+        //
+        //    d1 - x = d2 + x - 40
+        //    d1 = d2 + 2x - 40
+        // solution:
+        //    x = (d1 - d2 + 40) / 2
+        //    y = d1 - x
+        //
+        // left:
+        //    x+(40-y) = d1; y = x + 40 - d1
+        //    x + y = d2; y = d2 - x
+        //
+        //    d2 - x = x + 40 - d1
+        //    d2 = 2x + 40 - d1
+        // solution:
+        //    x = (d2 + d1 - 40) / 2
+        //    y = d2 - x
+        //
+        // top:
+        //    (40 - x) + (40 - y) = d1; y = 80 - d1 - x
+        //    x + (40 - y) = d2; y = x + 40 - d2
+        //
+        //    80 - d1 - x = x + 40 - d2
+        //    40 = 2x - d2 + d1
+        //    40 + d2 - d1 = 2x
+        // solution:
+        //    x = (40 + d2 - d1) / 2
+        //    y = x + 40 - d2
+        //
+        // right:
+        //    (40 - x) + y = d1; y = d1 + x - 40
+        //    (40 - x) + (40 - y) = d2; y = 80 - d2 - x
+        //
+        //    d1 + x - 40 = 80 - d2 - x
+        //    x = (120 - d2 - d1) / 2
+        //    y = d1 + x - 40
+        //
+
+        //
+        println!("Corner A dist: {d1}, Corner B dist: {d2}");
+        let x = (d1 - d2 + 40) / 2;
+        let y = d1 - x;
+        println!("   {x},{y} (bottom)");
+        let x = (d2 + d1 - 40) / 2;
+        let y = d2 - x;
+        println!("   {x},{y} (left)");
+        let x = (40 - d2 - d1) / 2;
+        let y = x + 40 - d2;
+        println!("   {x},{y} (top)");
+        let x = (120 - d2 - d1) / 2;
+        let y = d1 + x - 40;
+        println!("   {x},{y} (right)");
     }
 }
 
