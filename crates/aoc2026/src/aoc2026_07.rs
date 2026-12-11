@@ -1,7 +1,7 @@
 use std::{collections::HashMap, convert::Infallible, str::FromStr};
 
 // PUNT!
-use kasuari::WeightedRelation::*;
+use kasuari::{Expression, WeightedRelation::*};
 use kasuari::{Solver, Strength, Variable};
 
 use aoclib::Runner;
@@ -33,7 +33,8 @@ impl Runner for Aoc2026_07 {
     }
 
     fn part2(&mut self) -> Vec<String> {
-        let (x, y) = solve_equations(&self.lines, "X");
+        let mut qs = QuantumSolver::default();
+        let (x, y) = qs.solve_equations(&self.lines, "X");
         aoclib::output(format!("{x},{y}"))
     }
 }
@@ -47,69 +48,71 @@ fn generate_instructions<S: AsRef<str>>(lines: &[S]) -> HashMap<String, Instruct
         .collect()
 }
 
-fn solve_equations<S: AsRef<str>>(lines: &[S], needle: &str) -> (isize, isize) {
-    let needle = needle.to_string();
-    let mut coords = HashMap::<String, (Variable, Variable)>::new();
+#[derive(Default)]
+struct QuantumSolver {
+    solver: Solver,
+    coords: HashMap<String, (Variable, Variable)>,
+}
 
-    let mut solver = Solver::new();
-
-    for line in lines {
-        let inst: Instruction = line.as_ref().parse().unwrap();
-
-        match inst {
-            Instruction::Absolute(name, x, y) => {
-                let (var_x, var_y) = coords
-                    .entry(name)
-                    .or_insert_with(|| (Variable::new(), Variable::new()));
-                let (x, y) = (x as f64, y as f64);
-                solver
-                    .add_constraint(*var_x | EQ(Strength::REQUIRED) | x)
-                    .unwrap();
-                solver
-                    .add_constraint(*var_y | EQ(Strength::REQUIRED) | y)
-                    .unwrap();
-            }
-            Instruction::Relative(name, from, dx, dy) => {
-                let (var_x, var_y) = *coords
-                    .entry(name)
-                    .or_insert_with(|| (Variable::new(), Variable::new()));
-                let (alt_x, alt_y) = *coords
-                    .entry(from)
-                    .or_insert_with(|| (Variable::new(), Variable::new()));
-                let (dx, dy) = (dx as f64, dy as f64);
-                solver
-                    .add_constraint(var_x | EQ(Strength::REQUIRED) | (alt_x + dx))
-                    .unwrap();
-                solver
-                    .add_constraint(var_y | EQ(Strength::REQUIRED) | (alt_y + dy))
-                    .unwrap();
-            }
-            Instruction::Between(name, from, to) => {
-                let (var_x, var_y) = *coords
-                    .entry(name)
-                    .or_insert_with(|| (Variable::new(), Variable::new()));
-                let (from_x, from_y) = *coords
-                    .entry(from)
-                    .or_insert_with(|| (Variable::new(), Variable::new()));
-                let (to_x, to_y) = *coords
-                    .entry(to)
-                    .or_insert_with(|| (Variable::new(), Variable::new()));
-
-                solver
-                    .add_constraint(var_x | EQ(Strength::REQUIRED) | ((from_x + to_x) / 2.0))
-                    .unwrap();
-                solver
-                    .add_constraint(var_y | EQ(Strength::REQUIRED) | ((from_y + to_y) / 2.0))
-                    .unwrap();
-            }
-        }
+impl QuantumSolver {
+    fn add_f64(&mut self, var: Variable, val: f64) {
+        self.solver
+            .add_constraint(var | EQ(Strength::REQUIRED) | val)
+            .unwrap();
     }
 
-    let target = coords.get(&needle).unwrap();
-    (
-        solver.get_value(target.0) as isize,
-        solver.get_value(target.1) as isize,
-    )
+    fn add_exp(&mut self, var: Variable, exp: Expression) {
+        self.solver
+            .add_constraint(var | EQ(Strength::REQUIRED) | exp)
+            .unwrap();
+    }
+
+    fn lookup(&mut self, name: String) -> (Variable, Variable) {
+        *self
+            .coords
+            .entry(name)
+            .or_insert_with(|| (Variable::new(), Variable::new()))
+    }
+
+    fn solve_equations<S: AsRef<str>>(&mut self, lines: &[S], needle: &str) -> (isize, isize) {
+        let needle = needle.to_string();
+
+        for line in lines {
+            let inst: Instruction = line.as_ref().parse().unwrap();
+
+            match inst {
+                Instruction::Absolute(name, x, y) => {
+                    let (var_x, var_y) = self.lookup(name);
+                    let (x, y) = (x as f64, y as f64);
+
+                    self.add_f64(var_x, x);
+                    self.add_f64(var_y, y);
+                }
+                Instruction::Relative(name, from, dx, dy) => {
+                    let (var_x, var_y) = self.lookup(name);
+                    let (alt_x, alt_y) = self.lookup(from);
+                    let (dx, dy) = (dx as f64, dy as f64);
+
+                    self.add_exp(var_x, alt_x + dx);
+                    self.add_exp(var_y, alt_y + dy);
+                }
+                Instruction::Between(name, from, to) => {
+                    let (var_x, var_y) = self.lookup(name);
+                    let (from_x, from_y) = self.lookup(from);
+                    let (to_x, to_y) = self.lookup(to);
+
+                    self.add_exp(var_x, (from_x + to_x) / 2.0);
+                    self.add_exp(var_y, (from_y + to_y) / 2.0);
+                }
+            }
+        }
+
+        let target = self.coords.get(&needle).unwrap();
+        (
+            self.solver.get_value(target.0) as isize,
+            self.solver.get_value(target.1) as isize,
+        )
+    }
 }
 
 fn find_coords_for<S: AsRef<str>>(name: S, map: &HashMap<String, Instruction>) -> (isize, isize) {
@@ -230,6 +233,7 @@ D is between E and B"#;
     #[test]
     fn test_part2_solution() {
         let lines = INPUT.lines().collect::<Vec<_>>();
-        assert_eq!((10185, 13797), solve_equations(&lines, "SHOVEL"));
+        let mut qs = QuantumSolver::default();
+        assert_eq!((10185, 13797), qs.solve_equations(&lines, "SHOVEL"));
     }
 }
