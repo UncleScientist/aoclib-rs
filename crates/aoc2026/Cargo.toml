@@ -5,3 +5,4 @@ edition = "2024"
 
 [dependencies]
 aoclib = { path = "../aoclib" }
+kasuari = "0.4.13"
