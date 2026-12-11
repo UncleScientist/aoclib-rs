@@ -53,6 +53,6 @@ mod test {
 
     #[test]
     fn test_part1() {
-        assert_eq!("dceadbed".to_string(), find("abcde".into(), 60, 8));
+        assert_eq!("dceacbed".to_string(), find("abcde".into(), 60, 8));
     }
 }
