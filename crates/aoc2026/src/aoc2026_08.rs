@@ -23,7 +23,6 @@ impl Runner for Aoc2026_08 {
         self.seed = lines[0].split_once(": ").unwrap().1.into();
         self.start = lines[1].split_once(": ").unwrap().1.parse().unwrap();
         self.length = lines[2].split_once(": ").unwrap().1.parse().unwrap();
-        println!("{self:?}");
     }
 
     fn part1(&mut self) -> Vec<String> {
