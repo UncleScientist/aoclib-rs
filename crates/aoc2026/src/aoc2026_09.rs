@@ -25,6 +25,7 @@ impl Runner for Aoc2026_09 {
     }
 
     fn part1(&mut self) -> Vec<String> {
+        self.mainboard._dump_possibilities();
         aoclib::output("unsolved")
     }
 
@@ -33,7 +34,7 @@ impl Runner for Aoc2026_09 {
     }
 }
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, Clone)]
 struct Mainboard {
     traces: Vec<Vec<Trace>>,
 }
@@ -45,6 +46,128 @@ impl Mainboard {
                 .iter()
                 .map(|line| line.chars().map(|ch| ch.into()).collect())
                 .collect(),
+        }
+    }
+
+    fn _dump_possibilities(&self) {
+        let mut mb = self.clone();
+        let mut changed = true;
+
+        while changed {
+            changed = false;
+            for row in 0..mb.traces.len() {
+                for col in 0..mb.traces[row].len() {
+                    if mb.traces[row][col] == Trace::Broken {
+                        let poss = mb.trace_check(row, col);
+                        use Check::*;
+                        use Trace::*;
+
+                        let insert = match poss {
+                            // blocked possibilities
+                            Poss {
+                                up: Blockage,
+                                right: Blockage,
+                                ..
+                            } => UpperRight,
+                            Poss {
+                                up: Blockage,
+                                left: Blockage,
+                                ..
+                            } => UpperLeft,
+                            Poss {
+                                up: Blockage,
+                                down: Blockage,
+                                ..
+                            } => Horizontal,
+                            Poss {
+                                right: Blockage,
+                                down: Blockage,
+                                ..
+                            } => LowerRight,
+                            Poss {
+                                right: Blockage,
+                                left: Blockage,
+                                ..
+                            } => Vertical,
+                            Poss {
+                                down: Blockage,
+                                left: Blockage,
+                                ..
+                            } => LowerLeft,
+                            // connection possibilities
+                            Poss {
+                                up: Connection,
+                                right: Connection,
+                                ..
+                            } => LowerLeft,
+                            Poss {
+                                up: Connection,
+                                left: Connection,
+                                ..
+                            } => LowerRight,
+                            Poss {
+                                up: Connection,
+                                down: Connection,
+                                ..
+                            } => Vertical,
+                            Poss {
+                                right: Connection,
+                                down: Connection,
+                                ..
+                            } => UpperLeft,
+                            Poss {
+                                right: Connection,
+                                left: Connection,
+                                ..
+                            } => Horizontal,
+                            Poss {
+                                down: Connection,
+                                left: Connection,
+                                ..
+                            } => UpperRight,
+                            _ => Broken,
+                        };
+                        if mb.traces[row][col] != insert {
+                            changed = true;
+                            mb.traces[row][col] = insert;
+                        }
+                    }
+                }
+            }
+        }
+        println!("--------------\n{mb}");
+    }
+
+    fn trace_check(&self, row: usize, col: usize) -> Poss {
+        let up = if row == 0 {
+            Check::Blockage
+        } else {
+            self.traces[row - 1][col].can_go_down()
+        };
+
+        let right = if col + 1 >= self.traces[0].len() {
+            Check::Blockage
+        } else {
+            self.traces[row][col + 1].can_go_left()
+        };
+
+        let down = if row + 1 >= self.traces.len() {
+            Check::Blockage
+        } else {
+            self.traces[row + 1][col].can_go_up()
+        };
+
+        let left = if col == 0 {
+            Check::Blockage
+        } else {
+            self.traces[row][col - 1].can_go_right()
+        };
+
+        Poss {
+            up,
+            right,
+            down,
+            left,
         }
     }
 }
@@ -61,7 +184,22 @@ impl Display for Mainboard {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
+struct Poss {
+    up: Check,
+    right: Check,
+    down: Check,
+    left: Check,
+}
+
+#[derive(Debug)]
+enum Check {
+    Connection,
+    Blockage,
+    Unknown,
+}
+
+#[derive(Debug, Default, PartialEq, Copy, Clone)]
 enum Trace {
     UpperLeft,
     UpperRight,
@@ -74,20 +212,62 @@ enum Trace {
     Obstruction,
 }
 
+impl Trace {
+    fn can_go_down(&self) -> Check {
+        match self {
+            Self::Obstruction | Self::Horizontal | Self::LowerLeft | Self::LowerRight => {
+                Check::Blockage
+            }
+            Self::Broken => Check::Unknown,
+            Self::Vertical | Self::UpperLeft | Self::UpperRight => Check::Connection,
+        }
+    }
+
+    fn can_go_right(&self) -> Check {
+        match self {
+            Self::Obstruction | Self::Vertical | Self::UpperRight | Self::LowerRight => {
+                Check::Blockage
+            }
+            Self::Broken => Check::Unknown,
+            Self::Horizontal | Self::UpperLeft | Self::LowerLeft => Check::Connection,
+        }
+    }
+
+    fn can_go_up(&self) -> Check {
+        match self {
+            Self::Obstruction | Self::Horizontal | Self::UpperLeft | Self::UpperRight => {
+                Check::Blockage
+            }
+            Self::Broken => Check::Unknown,
+            Self::Vertical | Self::LowerLeft | Self::LowerRight => Check::Connection,
+        }
+    }
+
+    fn can_go_left(&self) -> Check {
+        match self {
+            Self::Obstruction | Self::Vertical | Self::UpperLeft | Self::LowerLeft => {
+                Check::Blockage
+            }
+            Self::Broken => Check::Unknown,
+            Self::Horizontal | Self::UpperRight | Self::LowerRight => Check::Connection,
+        }
+    }
+}
+
 impl Display for Trace {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
             "{}",
             match self {
-                Trace::UpperLeft => "\u{250F}",
-                Trace::UpperRight => "\u{2513}",
-                Trace::LowerLeft => "\u{2517}",
-                Trace::LowerRight => "\u{251b}",
-                Trace::Vertical => "\u{2503}",
-                Trace::Horizontal => "\u{2501}",
-                Trace::Broken => " ",
-                Trace::Obstruction => "\u{2589}",
+                Self::UpperLeft => "\u{250F}",
+                Self::UpperRight => "\u{2513}",
+                Self::LowerLeft => "\u{2517}",
+                Self::LowerRight => "\u{251b}",
+                Self::Vertical => "\u{2503}",
+                Self::Horizontal => "\u{2501}",
+                Self::Broken => " ",
+                Self::Obstruction => "\u{2589}",
             }
         )
     }
@@ -125,6 +305,7 @@ mod test {
         ];
         let mb = Mainboard::new(&lines);
         println!("{mb}");
+        mb._dump_possibilities();
         assert!(false);
     }
 }
