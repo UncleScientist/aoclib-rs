@@ -1,17 +1,17 @@
-#[derive(Debug)]
+#[derive(Debug, Copy, Clone)]
 struct Node {
     parent: usize,
     size: usize,
     rank: usize,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Copy, Clone)]
 enum By {
     Rank,
     Size,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct DisjointSet {
     nodes: Vec<Node>,
     by: By,
@@ -85,4 +85,3 @@ impl DisjointSet {
         }
     }
 }
-
