@@ -21,12 +21,11 @@ impl Runner for Aoc2026_09 {
     fn parse(&mut self) {
         let lines = aoclib::read_lines("input/2026-09.txt");
         self.mainboard = Mainboard::new(&lines);
-        println!("{}", self.mainboard);
     }
 
     fn part1(&mut self) -> Vec<String> {
-        self.mainboard._dump_possibilities();
-        aoclib::output("unsolved")
+        let result = self.mainboard.fill_in_grid();
+        aoclib::output(result.time_to_print())
     }
 
     fn part2(&mut self) -> Vec<String> {
@@ -49,7 +48,18 @@ impl Mainboard {
         }
     }
 
-    fn _dump_possibilities(&self) {
+    fn time_to_print(&self) -> usize {
+        let mut total = 0;
+        for (r, row) in self.traces.iter().enumerate() {
+            for (c, trace) in row.iter().enumerate() {
+                total += trace.cost() * (1 + r + 1000 * c);
+            }
+        }
+
+        total
+    }
+
+    fn fill_in_grid(&self) -> Self {
         let mut mb = self.clone();
         let mut changed = true;
 
@@ -62,69 +72,23 @@ impl Mainboard {
                         use Check::*;
                         use Trace::*;
 
+                        #[rustfmt::skip]
                         let insert = match poss {
                             // blocked possibilities
-                            Poss {
-                                up: Blockage,
-                                right: Blockage,
-                                ..
-                            } => UpperRight,
-                            Poss {
-                                up: Blockage,
-                                left: Blockage,
-                                ..
-                            } => UpperLeft,
-                            Poss {
-                                up: Blockage,
-                                down: Blockage,
-                                ..
-                            } => Horizontal,
-                            Poss {
-                                right: Blockage,
-                                down: Blockage,
-                                ..
-                            } => LowerRight,
-                            Poss {
-                                right: Blockage,
-                                left: Blockage,
-                                ..
-                            } => Vertical,
-                            Poss {
-                                down: Blockage,
-                                left: Blockage,
-                                ..
-                            } => LowerLeft,
+                            Poss { up: Blockage, right: Blockage, .. } => UpperRight,
+                            Poss { up: Blockage, left: Blockage, .. } => UpperLeft,
+                            Poss { up: Blockage, down: Blockage, .. } => Horizontal,
+                            Poss { right: Blockage, down: Blockage, .. } => LowerRight,
+                            Poss { right: Blockage, left: Blockage, .. } => Vertical,
+                            Poss { down: Blockage, left: Blockage, .. } => LowerLeft,
                             // connection possibilities
-                            Poss {
-                                up: Connection,
-                                right: Connection,
-                                ..
-                            } => LowerLeft,
-                            Poss {
-                                up: Connection,
-                                left: Connection,
-                                ..
-                            } => LowerRight,
-                            Poss {
-                                up: Connection,
-                                down: Connection,
-                                ..
-                            } => Vertical,
-                            Poss {
-                                right: Connection,
-                                down: Connection,
-                                ..
-                            } => UpperLeft,
-                            Poss {
-                                right: Connection,
-                                left: Connection,
-                                ..
-                            } => Horizontal,
-                            Poss {
-                                down: Connection,
-                                left: Connection,
-                                ..
-                            } => UpperRight,
+                            Poss { up: Connection, right: Connection, .. } => LowerLeft,
+                            Poss { up: Connection, left: Connection, .. } => LowerRight,
+                            Poss { up: Connection, down: Connection, .. } => Vertical,
+                            Poss { right: Connection, down: Connection, .. } => UpperLeft,
+                            Poss { right: Connection, left: Connection, .. } => Horizontal,
+                            Poss { down: Connection, left: Connection, .. } => UpperRight,
+                            // everything else stays broken
                             _ => Broken,
                         };
                         if mb.traces[row][col] != insert {
@@ -135,7 +99,8 @@ impl Mainboard {
                 }
             }
         }
-        println!("--------------\n{mb}");
+
+        mb
     }
 
     fn trace_check(&self, row: usize, col: usize) -> Poss {
@@ -213,6 +178,18 @@ enum Trace {
 }
 
 impl Trace {
+    fn cost(&self) -> usize {
+        match self {
+            Trace::UpperLeft => 5,
+            Trace::UpperRight => 7,
+            Trace::LowerLeft => 11,
+            Trace::LowerRight => 13,
+            Trace::Vertical => 2,
+            Trace::Horizontal => 3,
+            Trace::Broken => 0,
+            Trace::Obstruction => 0,
+        }
+    }
     fn can_go_down(&self) -> Check {
         match self {
             Self::Obstruction | Self::Horizontal | Self::LowerLeft | Self::LowerRight => {
@@ -293,6 +270,7 @@ impl From<char> for Trace {
 mod test {
     use super::*;
 
+    #[ignore]
     #[test]
     fn test_part1a() {
         let lines = [
@@ -305,7 +283,35 @@ mod test {
         ];
         let mb = Mainboard::new(&lines);
         println!("{mb}");
-        mb._dump_possibilities();
+        mb.fill_in_grid();
         assert!(false);
+    }
+
+    #[test]
+    fn test_tiny() {
+        let lines = ["F-7".to_string(), "|#|".to_string(), "L-J".to_string()];
+        let mb = Mainboard::new(&lines);
+
+        assert_eq!(50104, mb.time_to_print());
+    }
+
+    #[test]
+    fn test_large() {
+        let lines = [
+            "..........".to_string(),
+            ".|.F..|...".to_string(),
+            "..|....-..".to_string(),
+            "...L.F-..J".to_string(),
+            "L...#...-.".to_string(),
+            ".....-...|".to_string(),
+            "..7#L..|..".to_string(),
+            "|.........".to_string(),
+            "..||..-.-.".to_string(),
+            "..........".to_string(),
+        ];
+        let mb = Mainboard::new(&lines);
+        let filled_in = mb.fill_in_grid();
+
+        assert_eq!(1853455, filled_in.time_to_print());
     }
 }
