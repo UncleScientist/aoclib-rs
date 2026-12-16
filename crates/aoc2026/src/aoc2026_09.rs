@@ -1,10 +1,14 @@
-use std::fmt::Display;
+use std::{
+    collections::{HashMap, HashSet},
+    fmt::Display,
+};
 
-use aoclib::Runner;
+use aoclib::{DisjointSet, Runner};
 
 #[derive(Default)]
 pub struct Aoc2026_09 {
     mainboard: Mainboard,
+    part1_solution: Mainboard,
 }
 
 impl Aoc2026_09 {
@@ -24,11 +28,30 @@ impl Runner for Aoc2026_09 {
     }
 
     fn part1(&mut self) -> Vec<String> {
-        let result = self.mainboard.fill_in_grid();
-        aoclib::output(result.time_to_print())
+        self.part1_solution = self.mainboard.fill_in_grid();
+        println!("{}", self.part1_solution);
+        self.part1_solution.get_next_region();
+        aoclib::output(self.part1_solution.time_to_print())
     }
 
     fn part2(&mut self) -> Vec<String> {
+        let lines = [
+            "..........".to_string(),
+            ".|.F..|...".to_string(),
+            "..|....-..".to_string(),
+            "...L.F-..J".to_string(),
+            "L...#...-.".to_string(),
+            ".....-...|".to_string(),
+            "..7#L..|..".to_string(),
+            "|.........".to_string(),
+            "..||..-.-.".to_string(),
+            "..........".to_string(),
+        ];
+        let mb = Mainboard::new(&lines);
+        let filled_in = mb.fill_in_grid();
+        let _complete = filled_in.draw_rest_of_owl(0);
+
+        // self.part1_solution.draw_rest_of_owl(0);
         aoclib::output("unsolved")
     }
 }
@@ -103,6 +126,178 @@ impl Mainboard {
         mb
     }
 
+    fn get_next_region(&self) -> HashMap<(usize, usize), Vec<Trace>> {
+        let rows = self.traces.len();
+        let cols = self.traces[0].len();
+
+        let mut found = None;
+        // FIXME: Change this back to 0 before sumitting an answer!
+        'found: for row in 2..rows {
+            for col in 0..cols {
+                if self.traces[row][col] == Trace::Broken {
+                    found = Some((row, col));
+                    break 'found;
+                }
+            }
+        }
+
+        let Some(found) = found else {
+            return HashMap::new();
+        };
+
+        let mut queue = Vec::from([found]);
+        let mut visited = HashSet::new();
+        let mut broken = HashSet::new();
+        while let Some((row, col)) = queue.pop() {
+            if self.traces[row][col] != Trace::Broken {
+                continue;
+            }
+            broken.insert((row, col));
+            if visited.insert((row, col)) {
+                if row > 0 {
+                    queue.push((row - 1, col));
+                }
+                if row + 1 < rows {
+                    queue.push((row + 1, col));
+                }
+                if col > 0 {
+                    queue.push((row, col - 1));
+                }
+                if col + 1 < cols {
+                    queue.push((row, col + 1));
+                }
+            }
+        }
+
+        let mut region = HashMap::<(usize, usize), Vec<Trace>>::new();
+        for (row, col) in broken {
+            use Trace::*;
+
+            let poss = self.trace_check(row, col);
+            if poss.up.connected() {
+                if poss.down.unknown() {
+                    region.entry((row, col)).or_default().push(Vertical);
+                }
+                if poss.left.unknown() {
+                    region.entry((row, col)).or_default().push(LowerRight);
+                }
+                if poss.right.unknown() {
+                    region.entry((row, col)).or_default().push(LowerLeft);
+                }
+            }
+
+            if poss.right.connected() {
+                if poss.down.unknown() {
+                    region.entry((row, col)).or_default().push(UpperLeft);
+                }
+                if poss.left.unknown() {
+                    region.entry((row, col)).or_default().push(Horizontal);
+                }
+                if poss.up.unknown() {
+                    region.entry((row, col)).or_default().push(LowerLeft);
+                }
+            }
+
+            if poss.left.connected() {
+                if poss.down.unknown() {
+                    region.entry((row, col)).or_default().push(UpperRight);
+                }
+                if poss.right.unknown() {
+                    region.entry((row, col)).or_default().push(Horizontal);
+                }
+                if poss.up.unknown() {
+                    region.entry((row, col)).or_default().push(LowerRight);
+                }
+            }
+
+            if poss.down.connected() {
+                if poss.left.unknown() {
+                    region.entry((row, col)).or_default().push(UpperRight);
+                }
+                if poss.right.unknown() {
+                    region.entry((row, col)).or_default().push(UpperLeft);
+                }
+                if poss.up.unknown() {
+                    region.entry((row, col)).or_default().push(Vertical);
+                }
+            }
+        }
+
+        region
+    }
+
+    fn generate_disjoint_set(&self) -> DisjointSet {
+        let mut ds = DisjointSet::init_by_size(self.traces.len() * self.traces[0].len());
+        let rows = self.traces.len();
+        let cols = self.traces[0].len();
+
+        for row in 0..rows {
+            for col in 0..cols {
+                let poss = self.trace_check(row, col);
+                let cur = row * cols + col;
+
+                #[rustfmt::skip]
+                {
+                    if poss.up == Check::Connection { ds.union(cur, cur - row); }
+                    if poss.down == Check::Connection { ds.union(cur, cur + row); }
+                    if poss.left == Check::Connection { ds.union(cur, cur - 1); }
+                    if poss.right == Check::Connection { ds.union(cur, cur + 1); }
+                };
+            }
+        }
+
+        ds
+    }
+
+    fn try_trace_at(&mut self, row: usize, col: usize, trace: Trace) -> Self {
+        self.traces[row][col] = trace;
+        self.fill_in_grid()
+    }
+
+    fn all_solved_for_points<'a, T: Iterator<Item = &'a (usize, usize)>>(
+        &self,
+        mut iter: T,
+    ) -> bool {
+        iter.all(|&(row, col)| self.traces[row][col] != Trace::Broken)
+    }
+
+    fn increase_depth(&self, region: &HashMap<(usize, usize), Vec<Trace>>, depth: usize) -> Self {
+        println!("Depth: {depth}");
+        println!("{region:?}");
+
+        let mut mb = self.clone();
+        for (point, list) in region {
+            for option in list {
+                let fill = mb.try_trace_at(point.0, point.1, *option);
+                println!("{point:?} + {option:?}");
+                println!("{fill}");
+                println!("----------------------------");
+
+                for (point, _) in region {
+                    if fill.traces[point.0][point.1] == Trace::Broken {
+                        let result = fill.increase_depth(region, depth + 1);
+                        if result.all_solved_for_points(region.keys()) {
+                            let mut ds = fill.generate_disjoint_set();
+                            let cols = fill.traces[0].len();
+                            for (point, _) in region {
+                                println!("{point:?} -> {}", ds.find(point.0 * cols + point.1));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        println!("<---- back up a level");
+
+        todo!()
+    }
+
+    fn draw_rest_of_owl(&self, depth: usize) -> Self {
+        let region = self.get_next_region();
+
+        self.increase_depth(&region, 0)
+    }
+
     fn trace_check(&self, row: usize, col: usize) -> Poss {
         let up = if row == 0 {
             Check::Blockage
@@ -157,11 +352,21 @@ struct Poss {
     left: Check,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 enum Check {
     Connection,
     Blockage,
     Unknown,
+}
+
+impl Check {
+    fn connected(&self) -> bool {
+        *self == Self::Connection
+    }
+
+    fn unknown(&self) -> bool {
+        *self == Self::Unknown
+    }
 }
 
 #[derive(Debug, Default, PartialEq, Copy, Clone)]
@@ -243,7 +448,7 @@ impl Display for Trace {
                 Self::LowerRight => "\u{251b}",
                 Self::Vertical => "\u{2503}",
                 Self::Horizontal => "\u{2501}",
-                Self::Broken => " ",
+                Self::Broken => ".",
                 Self::Obstruction => "\u{2589}",
             }
         )
@@ -311,7 +516,10 @@ mod test {
         ];
         let mb = Mainboard::new(&lines);
         let filled_in = mb.fill_in_grid();
-
         assert_eq!(1853455, filled_in.time_to_print());
+
+        println!("{filled_in}");
+        let complete = filled_in.draw_rest_of_owl(0);
+        assert_eq!(2663193, complete.time_to_print());
     }
 }
